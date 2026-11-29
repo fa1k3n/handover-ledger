@@ -302,7 +302,8 @@ function unreadable(event: unknown): string | null {
  * key even when its id is already taken (its line is still a fault): otherwise
  * a line that took the id first would keep the key from being revoked. A
  * revocation whose sig.key is not the issuer it names is a fault on its line,
- * and still revokes (#207).
+ * and still revokes (#207); so does one the issuer signed whose data.issuer is
+ * not the ledger's issuer (#209).
  */
 export function checkSignatures(lines: { n: number; event: LedgerEvent; left?: boolean }[], pin?: string): SignatureCheck {
   const keys = new Map<string, { data: Record<string, string>; line: number; revokedAt?: number }>();
@@ -322,18 +323,22 @@ export function checkSignatures(lines: { n: number; event: LedgerEvent; left?: b
    * A key.revoked's effect, and why it has none: the key must be issued, the issuer must be the ledger's and its signature must hold,
    * and the time must be readable. The earliest revocation stands. A revocation that has its effect is a fault still when its
    * sig.key is not the issuer it names (#207): the signed payload leaves out the sig, so nothing else holds it, and revoking is
-   * the safe direction.
+   * the safe direction. A revocation whose signature by the ledger's issuer holds, but whose data.issuer is not the ledger's issuer
+   * (written in upper case, or another key's id), is a fault on its line and still revokes (#209): the signature that holds is
+   * the issuer's, and only the issuer's key can make such a line, so it is the issuer's act with a wrong name in it, and revoking
+   * is the safe direction.
    */
   const revoke = (event: LedgerEvent, d: Record<string, string>): string | null => {
     const known = keys.get(d.key ?? "");
     const issuerPublic = known?.data.issuer_public;
-    if (!known || d.issuer !== issuer || !issuerPublic || !signatureHolds(event, issuerPublic)) {
+    if (!known || !issuerPublic || !signatureHolds(event, issuerPublic)) {
       return `revocation of key ${short(d.key)}: the issuer's signature does not hold`;
     }
     const at = d.at ?? event.time;
     const t = windowTime(at);
     if (Number.isNaN(t)) return `revocation of key ${short(d.key)}: its time cannot be read: at ${at} is not an ISO time with a zone`;
     if (known.revokedAt === undefined || t < known.revokedAt) known.revokedAt = t;
+    if (d.issuer !== issuer) return `revocation of key ${short(d.key)}: it names an issuer that is not the ledger's; the key is revoked all the same`;
     if (event.sig?.key !== d.issuer) return `revocation of key ${short(d.key)}: the revocation is not signed by the issuer it names; the key is revoked all the same`;
     return null;
   };
