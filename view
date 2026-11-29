@@ -15,7 +15,6 @@ rust-toolchain.toml
 rust/Cargo.toml
 rust/Cargo.lock
 rust/src/
-rust/tests/
 schema/event.v0.schema.json
 schema/line.v0.schema.json
 src/cli/howl.ts
