@@ -130,7 +130,8 @@ fn units(inside: &[u8]) -> Vec<u16> {
             out.push(unit);
             i += 2;
         } else {
-            let rest = std::str::from_utf8(&inside[i..]).expect("serde_json read the text as UTF-8");
+            let rest =
+                std::str::from_utf8(&inside[i..]).expect("serde_json read the text as UTF-8");
             let c = rest.chars().next().expect("a character");
             out.extend(c.encode_utf16(&mut [0; 2]).iter());
             i += c.len_utf8();
