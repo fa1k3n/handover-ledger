@@ -2,7 +2,7 @@ issue: '209'
 from: 01a760e1f663a2ad03bdfc8aa29105f7efbb4b6f928a3595788f569037115cf0
 requirements:
   - id: '209.1'
-    text: 'A repeated member name in any object of a ledger line (the line, the event, `sig`, `data`, at any depth) is a fault of the line: `howl verify` names it as `line <n>: the line is not JSON: the member "<name>" is named twice` and fails at that line. A name counts as repeated when the two are the same once their escapes are read. The name is always quoted as JSON writes a text, cut at 64 characters with `…`, and each character of the categories Cc, Cf, Zl and Zp is written as `\uXXXX`, as #200''s reasons show a name (209.q1).'
+    text: 'A repeated member name in any object of a ledger line (the line, the event, `sig`, `data`, at any depth) is a fault of the line: `howl verify` names it as `line <n>: the line is not JSON: the member "<name>" is named twice` and fails at that line. A name counts as repeated when the two are the same once their escapes are read. The name is always quoted as JSON writes a text, cut at 64 characters with `…`, and each character of the categories Cc, Cf, Zl and Zp is written as `\uXXXX`, as #200''s reasons show a name (209.q1). The characters `\b`, `\f`, `\n`, `\r` and `\t` are written as JSON writes them, not as `\uXXXX` (209.tester.q2).'
     source: 'What to build, first point; Goal; answer to 209.q1'
   - id: '209.2'
     text: '`howl verify` gives the same bytes in both versions for a line with a repeated member in `sig`, in `data` and at the top of the line.'
