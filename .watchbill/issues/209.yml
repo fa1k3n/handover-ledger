@@ -1,0 +1,129 @@
+issue: '209'
+from: 01a760e1f663a2ad03bdfc8aa29105f7efbb4b6f928a3595788f569037115cf0
+requirements:
+  - id: '209.1'
+    text: 'A repeated member name in any object of a ledger line (the line, the event, `sig`, `data`, at any depth) is a fault of the line: `howl verify` names it and fails at that line.'
+    source: 'What to build, first point; Goal'
+  - id: '209.2'
+    text: '`howl verify` gives the same bytes in both versions for a line with a repeated member in `sig`, in `data` and at the top of the line.'
+    source: 'What to build, first point ("in both versions with the same words"); Tests first, first point'
+  - id: '209.3'
+    text: 'The reader leaves a ledger line with a repeated member out, as the gate of #200 does: it names the line as a fault of that line, and the lines after it keep their numbers.'
+    source: 'What to build, first point; Tests first, first point'
+  - id: '209.4'
+    text: 'The server leaves a ledger line with a repeated member out of its answers, and names it among their faulty lines, as for #200.'
+    source: 'Tests first, first point ("the server leaves it out")'
+  - id: '209.5'
+    text: 'The writer refuses to write an event given with a repeated member: nothing is written.'
+    source: 'What to build, first point ("The writer refuses to write such an event")'
+  - id: '209.6'
+    text: 'The same event without the repeat: `howl verify` gives no fault, as today.'
+    source: 'Tests first, second point'
+    guard: 'test/verify.test.ts: howl verify passes an untouched ledger, and ends with 0 and the count'
+  - id: '209.7'
+    text: 'The same event without the repeat: the reader and the server leave nothing out and name no faulty line, as today.'
+    source: 'Tests first, second point'
+    guard: 'test/missing-field.test.ts: #200: a ledger with no faulty line answers as before: no faulty in any answer'
+  - id: '209.8'
+    text: 'A revocation the ledger''s issuer signs, whose `data.issuer` is upper case or otherwise not the ledger''s issuer, gets words that say what is wrong ("names an issuer that is not the ledger''s") in place of "the issuer''s signature does not hold", in `howl verify` of both versions, the same bytes.'
+    source: 'What to build, second point; Why, second paragraph; Tests first, third point'
+  - id: '209.9'
+    text: 'Whether such a revocation still revokes is decided and written down. The decision is that of 209.q5, written where 209.q6 says; a reading of the change shows where it is written.'
+    source: 'What to build, second point ("whether it still revokes is decided and written down")'
+interface: |
+  TypeScript (the bodies are not the tester's to read):
+    src/ledger/json.ts
+      parseJson(text: string): unknown
+        throws NotJson ("not JSON", "not JSON: nested more than 128 deep") or LoneSurrogate;
+        a repeated member is refused with the error and words 209.q1 settles.
+      class NotJson extends LedgerError; class LoneSurrogate extends LedgerError
+    src/read/reader.ts
+      readWhole(ledger: string): { bytes: Buffer[]; lines: Read[]; faulty: FaultyLine[]; parsed: Checkable[] }
+      readLedger(ledger: string, options?: { first?: boolean }): { lines: Read[]; faulty: FaultyLine[]; parsed: Checkable[] }
+      ledgerLines(ledger: string, options?: { first?: boolean }): Read[]
+      readAll(ledger: string): Read[]
+      class Tail { constructor(path: string, from: "ledger" | "activity"); read(): Read[]; faulty: FaultyLine[] }
+      Checkable { n: number; event: LedgerEvent; left?: boolean }
+    src/read/faulty.ts
+      FaultyLine { line: number; reason: string; project?: string }
+    src/keys/keys.ts
+      checkSignatures(lines: { n: number; event: LedgerEvent; left?: boolean }[], pin?: string): SignatureCheck
+        SignatureCheck.faults: { line: number; reason: string }[]
+        a revocation's reason: "revocation of key <first 12 of the key id>: <words>"
+      signEvent(event: LedgerEvent, key: KeyObject): LedgerEvent
+      publicOf(key: KeyObject): { id: string; public: string }
+      issueKey(...), revokeKey(...) as they are
+    src/serve/server.ts
+      startServer({ ledger?, home?, project?, port, root }): Promise<{ url: string; close(): Promise<void> }>
+      GET /api/events, /api/line?line=<n>, /api/agents, /api/overview: 200, with `faulty` naming the lines left out
+    src/ledger/fixed.ts: fixedForm(value: unknown): Buffer; eventHash(event: LedgerEvent): string
+    src/ledger/ledger.ts: hashLine(bytes: Buffer): string; openLedger(path, { project })
+  The process (both versions under HOWL_COMPARE, test/helpers.ts howl()):
+    howl verify --ledger <path> [--issuer <64 hex>]
+      a failing line: "line <n>: <faults joined by '; '>", then "failed at line <n>, after <k> lines that hold"; status 1
+      a holding ledger: "ok: <k> lines checked, head <hash>", then "signatures: …" and "line <n>: <reason>" for each fault of a signature
+    howl ingest (cwd of a workspace): an inbox file refused goes to <inbox>/rejected/<name>.reason; nothing is written to the ledger
+  Rust (crate `howl`):
+    howl::ledger::json::parse_json(text: &str) -> Result<serde_json::Value, JsonError>
+      enum JsonError { NotJson, TooDeep, LoneSurrogate } and, by 209.q1, how a repeated member is said
+    howl::keys::check_signatures(lines: &[(usize, &Value)], pin: Option<&str>) -> SignatureCheck  (faults: Vec<(usize, String)>)
+    howl::ledger::verify::{verify(path: &Path) -> Result<Verdict, String>, Verdict}
+    howl::keys::sign::{public_of, sign_event}
+changes: [src/ledger/json.ts, rust/src/ledger/json.rs, src/keys/keys.ts, rust/src/keys/mod.rs, src/read/reader.ts, test/repeated-member.test.ts, test/verify-faults.test.ts, rust/tests/verify.rs, test/fixtures/repeated-member/]
+reads:
+  tester: [package.json, package-lock.json, rust-toolchain.toml, rust/Cargo.toml, rust/Cargo.lock, rust/src/, schema/event.v0.schema.json, schema/line.v0.schema.json, src/cli/howl.ts, src/cli/usage.txt, src/anchor/anchor.ts, src/export/export.ts, src/export/tar.ts, src/hook/hook.ts, src/hook/line.ts, src/howl/classes.ts, src/howl/emit.ts, src/howl/git.ts, src/howl/project.ts, src/howl/trace-read.ts, src/howl/trace.ts, src/inbox/deliver.ts, src/inbox/down.ts, src/inbox/inbox.ts, src/inbox/ingest.ts, src/inbox/receive.ts, src/keys/keyd.ts, src/ledger/errors.ts, src/ledger/event.gen.ts, src/ledger/fixed.ts, src/ledger/ledger.ts, src/ledger/line.gen.ts, src/ledger/lines.ts, src/ledger/names.ts, src/ledger/place.ts, src/ledger/schema.ts, src/ledger/time.ts, src/ledger/verify.ts, src/observe/github.ts, src/observe/local.ts, src/observe/observe.ts, src/observe/order.ts, src/observe/people.ts, src/observe/port.ts, src/observe/results.ts, src/read/acting.ts, src/read/agent.ts, src/read/assignee.ts, src/read/checks-text.ts, src/read/faulty.ts, src/read/filter-text.ts, src/read/filter.ts, src/read/line.ts, src/read/now.ts, src/read/observed.ts, src/read/order.ts, src/read/overview.ts, src/read/rounds.ts, src/read/show.ts, src/read/state.ts, src/read/trace-text.ts, src/read/wait.ts, src/read/watch.ts, src/read/words.ts, src/read/writing-text.ts, src/read/writing.ts, src/serve/kept.ts, src/serve/server.ts, test/helpers.ts, test/story.ts, test/missing-field.test.ts, test/verify.test.ts, test/fixtures/]
+  build: [package.json, package-lock.json, rust-toolchain.toml, rust/Cargo.toml, rust/Cargo.lock, rust/src/, rust/tests/, schema/event.v0.schema.json, schema/line.v0.schema.json, src/cli/howl.ts, src/cli/usage.txt, src/anchor/anchor.ts, src/export/export.ts, src/export/tar.ts, src/hook/hook.ts, src/hook/line.ts, src/howl/classes.ts, src/howl/emit.ts, src/howl/git.ts, src/howl/project.ts, src/howl/trace-read.ts, src/howl/trace.ts, src/inbox/deliver.ts, src/inbox/down.ts, src/inbox/inbox.ts, src/inbox/ingest.ts, src/inbox/receive.ts, src/keys/keyd.ts, src/ledger/errors.ts, src/ledger/event.gen.ts, src/ledger/fixed.ts, src/ledger/ledger.ts, src/ledger/line.gen.ts, src/ledger/lines.ts, src/ledger/names.ts, src/ledger/place.ts, src/ledger/schema.ts, src/ledger/time.ts, src/ledger/verify.ts, src/observe/github.ts, src/observe/local.ts, src/observe/observe.ts, src/observe/order.ts, src/observe/people.ts, src/observe/port.ts, src/observe/results.ts, src/read/acting.ts, src/read/agent.ts, src/read/assignee.ts, src/read/checks-text.ts, src/read/faulty.ts, src/read/filter-text.ts, src/read/filter.ts, src/read/line.ts, src/read/now.ts, src/read/observed.ts, src/read/order.ts, src/read/overview.ts, src/read/rounds.ts, src/read/show.ts, src/read/state.ts, src/read/trace-text.ts, src/read/wait.ts, src/read/watch.ts, src/read/words.ts, src/read/writing-text.ts, src/read/writing.ts, src/serve/kept.ts, src/serve/server.ts, test/helpers.ts, test/story.ts, test/missing-field.test.ts, test/verify.test.ts, test/fixtures/]
+  review: [package.json, package-lock.json, rust-toolchain.toml, rust/Cargo.toml, rust/Cargo.lock, rust/src/, rust/tests/, schema/event.v0.schema.json, schema/line.v0.schema.json, src/cli/howl.ts, src/cli/usage.txt, src/anchor/anchor.ts, src/export/export.ts, src/export/tar.ts, src/hook/hook.ts, src/hook/line.ts, src/howl/classes.ts, src/howl/emit.ts, src/howl/git.ts, src/howl/project.ts, src/howl/trace-read.ts, src/howl/trace.ts, src/inbox/deliver.ts, src/inbox/down.ts, src/inbox/inbox.ts, src/inbox/ingest.ts, src/inbox/receive.ts, src/keys/keyd.ts, src/ledger/errors.ts, src/ledger/event.gen.ts, src/ledger/fixed.ts, src/ledger/ledger.ts, src/ledger/line.gen.ts, src/ledger/lines.ts, src/ledger/names.ts, src/ledger/place.ts, src/ledger/schema.ts, src/ledger/time.ts, src/ledger/verify.ts, src/observe/github.ts, src/observe/local.ts, src/observe/observe.ts, src/observe/order.ts, src/observe/people.ts, src/observe/port.ts, src/observe/results.ts, src/read/acting.ts, src/read/agent.ts, src/read/assignee.ts, src/read/checks-text.ts, src/read/faulty.ts, src/read/filter-text.ts, src/read/filter.ts, src/read/line.ts, src/read/now.ts, src/read/observed.ts, src/read/order.ts, src/read/overview.ts, src/read/rounds.ts, src/read/show.ts, src/read/state.ts, src/read/trace-text.ts, src/read/wait.ts, src/read/watch.ts, src/read/words.ts, src/read/writing-text.ts, src/read/writing.ts, src/serve/kept.ts, src/serve/server.ts, test/helpers.ts, test/story.ts, test/missing-field.test.ts, test/verify.test.ts, test/fixtures/, .howl/howl.yml, docs/decisions.md]
+  fix: [package.json, package-lock.json, rust-toolchain.toml, rust/Cargo.toml, rust/Cargo.lock, rust/src/, rust/tests/, schema/event.v0.schema.json, schema/line.v0.schema.json, src/cli/howl.ts, src/cli/usage.txt, src/anchor/anchor.ts, src/export/export.ts, src/export/tar.ts, src/hook/hook.ts, src/hook/line.ts, src/howl/classes.ts, src/howl/emit.ts, src/howl/git.ts, src/howl/project.ts, src/howl/trace-read.ts, src/howl/trace.ts, src/inbox/deliver.ts, src/inbox/down.ts, src/inbox/inbox.ts, src/inbox/ingest.ts, src/inbox/receive.ts, src/keys/keyd.ts, src/ledger/errors.ts, src/ledger/event.gen.ts, src/ledger/fixed.ts, src/ledger/ledger.ts, src/ledger/line.gen.ts, src/ledger/lines.ts, src/ledger/names.ts, src/ledger/place.ts, src/ledger/schema.ts, src/ledger/time.ts, src/ledger/verify.ts, src/observe/github.ts, src/observe/local.ts, src/observe/observe.ts, src/observe/order.ts, src/observe/people.ts, src/observe/port.ts, src/observe/results.ts, src/read/acting.ts, src/read/agent.ts, src/read/assignee.ts, src/read/checks-text.ts, src/read/faulty.ts, src/read/filter-text.ts, src/read/filter.ts, src/read/line.ts, src/read/now.ts, src/read/observed.ts, src/read/order.ts, src/read/overview.ts, src/read/rounds.ts, src/read/show.ts, src/read/state.ts, src/read/trace-text.ts, src/read/wait.ts, src/read/watch.ts, src/read/words.ts, src/read/writing-text.ts, src/read/writing.ts, src/serve/kept.ts, src/serve/server.ts, test/helpers.ts, test/story.ts, test/missing-field.test.ts, test/verify.test.ts, test/fixtures/]
+existing_tests_changed: []
+questions:
+  - |
+    209.q1: What words does `howl verify` use for a line that names a member twice ("howl verify names it … with the same words")?
+    Why it matters: the issue gives no words, and both versions must print the same bytes. Words that are a kind of "not JSON" reach the inbox and `howl emit` with no other change; a fault of its own needs the two checks of a ledger (`src/ledger/verify.ts`, `rust/src/ledger/verify.rs`) in the change. The reader's reason for the line left out takes the same words.
+
+    1. (planner) `the line is not JSON: the member "<name>" is named twice`, the name quoted, escaped and cut as #200's reasons are.
+    2. (planner) `the line: the member "<name>" is named twice in one object`, a fault of its own, as the lone surrogate is; the two checks of a ledger join the change.
+    3. (planner) `the line is not JSON: a member is named twice in one object`, without the name.
+
+    Suggested: 1, because naming the member says where the fault is, and as a kind of "not JSON" every reader of text gives the same words without further change.
+  - |
+    209.q2: Which readers of JSON text refuse a repeated member, beside a ledger line ("The writer refuses to write such an event")?
+    Why it matters: the one JSON reader of both versions also reads the files of the inbox (`howl ingest`), the body of an event sent to the server, `howl emit --data`, and, in Rust, the server's file beside the inbox. A refusal there changes what those take in.
+
+    1. (planner) Every text read through the one JSON reader refuses it: ledger lines, inbox files, request bodies, `--data` and the server's file.
+    2. (planner) Ledger lines, and the texts that become events (inbox files, request bodies, `--data`); the server's file is read as today.
+
+    Suggested: 1, because the issue's goal is that what is shown and what is checked are one value, and one reader keeps both versions alike.
+  - |
+    209.q3: Is a ledger line with a repeated member still given to the check of signatures, so that a key's issue or revocation on it has its effect?
+    Why it matters: #200 gives the check every line that parses to an event, also one the reader leaves out, so that no fault of a line can hide a revocation. A repeat can be added to a real revocation's line without breaking its signature; if the line goes to no check, the reader would no longer see the key as revoked.
+
+    1. (planner) Yes, as a line left out: an issue and a revocation on it have their effect, as for #200.
+    2. (planner) No: it goes to no check, as a line that is not JSON.
+    3. (planner) Only a revocation: it still revokes; any other line on which a member is repeated goes to no check.
+
+    Suggested: 3, because revoking is the safe direction, while a key's issue read from bytes that say two things should not make a key valid.
+  - |
+    209.q4: Does the reader also leave out a line of the activity file (tool calls) that names a member twice?
+    Why it matters: the reader reads the ledger and the activity file with the same code. The issue speaks only of ledger lines; the activity file is not evidence, and its lines are left out unnamed.
+
+    1. (planner) No: only ledger lines; an activity line is read as today.
+    2. (planner) Yes: it is left out, unnamed, as any activity line howl cannot read.
+
+    Suggested: 1, because the issue names ledger lines and the activity file holds no evidence.
+  - |
+    209.q5: Does a revocation whose `data.issuer` is upper case or otherwise not the ledger's issuer still revoke the key ("whether it still revokes is decided")?
+    Why it matters: today it does not revoke, and is said to have a signature that does not hold. The answer decides whether a claim signed after it is valid, and the end of the new words.
+
+    1. (planner) It revokes, and its line is a fault: `revocation of key <key>: it names an issuer that is not the ledger's; the key is revoked all the same`, as the words of #207.
+    2. (planner) It does not revoke: `revocation of key <key>: it names an issuer that is not the ledger's`.
+
+    Suggested: 1, because the issue says only the issuer's key can make such a line and revoking is the safe direction, as #207 decided for a forged `sig.key`.
+  - |
+    209.q6: Where is the decision of 209.q5 "written down"?
+    Why it matters: the issue's files name no document. A line in the decisions puts `docs/decisions.md` in the change.
+
+    1. (planner) In the comment of the revocation's check in both versions, as #207's decision is, and in the pull request.
+    2. (planner) Also as a line in `docs/decisions.md`.
+
+    Suggested: 1, because the like decision of #207 stands in the comment of that check, and the issue lists no document.
