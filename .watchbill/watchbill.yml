@@ -1,7 +1,7 @@
 # How Watchbill is set up in this repository. Written by `wb init`.
 # `watchbill` is the version of the package the repository is set up for.
 watchbill: 0.12.0
-revision: '8f113a4c0f0798c11f8c3b7dc71c627c3bb7c9c9e5c6d1a57ce8d6a3ade10dbb'
+revision: '8c2670c7c9480842db578a2cb5079295b6ed9ea20b147b50376a4d56831b6590'
 project: handover-ledger
 git_server: github
 repository: fa1k3n/handover-ledger
