@@ -2,7 +2,7 @@ issue: '209'
 from: 01a760e1f663a2ad03bdfc8aa29105f7efbb4b6f928a3595788f569037115cf0
 requirements:
   - id: '209.1'
-    text: 'A repeated member name in any object of a ledger line (the line, the event, `sig`, `data`, at any depth) is a fault of the line: `howl verify` names it as `line <n>: the line is not JSON: the member "<name>" is named twice` and fails at that line. A name counts as repeated when the two are the same once their escapes are read. The name is always quoted as JSON writes a text, cut at 64 characters with `…`, and each character of the categories Cc, Cf, Zl and Zp is written as `\uXXXX`, as #200''s reasons show a name (209.q1). Which member is named when a line repeats more than one is 209.q7.'
+    text: 'A repeated member name in any object of a ledger line (the line, the event, `sig`, `data`, at any depth) is a fault of the line: `howl verify` names it as `line <n>: the line is not JSON: the member "<name>" is named twice` and fails at that line. A name counts as repeated when the two are the same once their escapes are read. The name is always quoted as JSON writes a text, cut at 64 characters with `…`, and each character of the categories Cc, Cf, Zl and Zp is written as `\uXXXX`, as #200''s reasons show a name (209.q1).'
     source: 'What to build, first point; Goal; answer to 209.q1'
   - id: '209.2'
     text: '`howl verify` gives the same bytes in both versions for a line with a repeated member in `sig`, in `data` and at the top of the line.'
@@ -51,6 +51,9 @@ requirements:
   - id: '209.16'
     text: 'In the Rust version, the server''s file (`server.json` beside the inbox) that names a member twice is read as no server file, as one that is not JSON is today: the event is left in the inbox.'
     source: 'What to build, first point; answer to 209.q2 ("the server''s file")'
+  - id: '209.17'
+    text: 'Where one text names more than one member twice, or one member three times, the fault names one member: the first repeat met reading the text from its start, the name whose second use comes first in the text. This holds for the words of `howl verify`, of the reader and of each refusal of text (209.5, 209.13, 209.14, 209.15), in both versions, the same bytes (209.q7).'
+    source: 'What to build, first point ("howl verify names it … with the same words"); answer to 209.q7'
 interface: |
   TypeScript (the bodies are not the tester's to read):
     src/ledger/json.ts
@@ -102,12 +105,4 @@ reads:
   review: [package.json, package-lock.json, rust-toolchain.toml, rust/Cargo.toml, rust/Cargo.lock, rust/src/, rust/tests/, schema/event.v0.schema.json, schema/line.v0.schema.json, src/cli/howl.ts, src/cli/usage.txt, src/anchor/anchor.ts, src/export/export.ts, src/export/tar.ts, src/hook/hook.ts, src/hook/line.ts, src/howl/classes.ts, src/howl/emit.ts, src/howl/git.ts, src/howl/project.ts, src/howl/trace-read.ts, src/howl/trace.ts, src/inbox/deliver.ts, src/inbox/down.ts, src/inbox/inbox.ts, src/inbox/ingest.ts, src/inbox/receive.ts, src/keys/keyd.ts, src/ledger/errors.ts, src/ledger/event.gen.ts, src/ledger/fixed.ts, src/ledger/ledger.ts, src/ledger/line.gen.ts, src/ledger/lines.ts, src/ledger/names.ts, src/ledger/place.ts, src/ledger/schema.ts, src/ledger/time.ts, src/ledger/verify.ts, src/observe/github.ts, src/observe/local.ts, src/observe/observe.ts, src/observe/order.ts, src/observe/people.ts, src/observe/port.ts, src/observe/results.ts, src/read/acting.ts, src/read/agent.ts, src/read/assignee.ts, src/read/checks-text.ts, src/read/faulty.ts, src/read/filter-text.ts, src/read/filter.ts, src/read/line.ts, src/read/now.ts, src/read/observed.ts, src/read/order.ts, src/read/overview.ts, src/read/rounds.ts, src/read/show.ts, src/read/state.ts, src/read/trace-text.ts, src/read/wait.ts, src/read/watch.ts, src/read/words.ts, src/read/writing-text.ts, src/read/writing.ts, src/serve/kept.ts, src/serve/server.ts, test/helpers.ts, test/story.ts, test/missing-field.test.ts, test/verify.test.ts, test/fixtures/, .howl/howl.yml, test/binary.ts, test/up-helpers.ts, test/local-host.ts]
   fix: [package.json, package-lock.json, rust-toolchain.toml, rust/Cargo.toml, rust/Cargo.lock, rust/src/, rust/tests/, schema/event.v0.schema.json, schema/line.v0.schema.json, src/cli/howl.ts, src/cli/usage.txt, src/anchor/anchor.ts, src/export/export.ts, src/export/tar.ts, src/hook/hook.ts, src/hook/line.ts, src/howl/classes.ts, src/howl/emit.ts, src/howl/git.ts, src/howl/project.ts, src/howl/trace-read.ts, src/howl/trace.ts, src/inbox/deliver.ts, src/inbox/down.ts, src/inbox/inbox.ts, src/inbox/ingest.ts, src/inbox/receive.ts, src/keys/keyd.ts, src/ledger/errors.ts, src/ledger/event.gen.ts, src/ledger/fixed.ts, src/ledger/ledger.ts, src/ledger/line.gen.ts, src/ledger/lines.ts, src/ledger/names.ts, src/ledger/place.ts, src/ledger/schema.ts, src/ledger/time.ts, src/ledger/verify.ts, src/observe/github.ts, src/observe/local.ts, src/observe/observe.ts, src/observe/order.ts, src/observe/people.ts, src/observe/port.ts, src/observe/results.ts, src/read/acting.ts, src/read/agent.ts, src/read/assignee.ts, src/read/checks-text.ts, src/read/faulty.ts, src/read/filter-text.ts, src/read/filter.ts, src/read/line.ts, src/read/now.ts, src/read/observed.ts, src/read/order.ts, src/read/overview.ts, src/read/rounds.ts, src/read/show.ts, src/read/state.ts, src/read/trace-text.ts, src/read/wait.ts, src/read/watch.ts, src/read/words.ts, src/read/writing-text.ts, src/read/writing.ts, src/serve/kept.ts, src/serve/server.ts, test/helpers.ts, test/story.ts, test/missing-field.test.ts, test/verify.test.ts, test/fixtures/, test/binary.ts, test/up-helpers.ts, test/local-host.ts]
 existing_tests_changed: []
-questions:
-  - |
-    209.q7: Which member does the fault name when one line names more than one member twice, or one member three times ("howl verify names it")?
-    Why it matters: both versions must print the same bytes, so they must pick the same member. The answer decides the words for such a line in `howl verify`, the reader and the refusals of text.
-
-    1. (planner) The first repeat met reading the line from its start: the name whose second use comes first in the text.
-    2. (planner) Every name that is repeated, in the order of their second use, each as `the member "<name>" is named twice`, joined by `; ` and cut after five as #200's reasons are.
-
-    Suggested: 1, because one name says where the fault is, and the line is refused whole whatever else it repeats.
+questions: []
