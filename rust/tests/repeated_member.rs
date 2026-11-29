@@ -49,7 +49,8 @@ fn r209_1_parse_json_refuses_a_member_named_twice_at_any_depth() {
 }
 
 #[test]
-fn r209_1_a_repeated_name_is_the_same_once_its_escapes_are_read_and_is_shown_as_the_typescript_shows_it() {
+fn r209_1_a_repeated_name_is_the_same_once_its_escapes_are_read_and_is_shown_as_the_typescript_shows_it(
+) {
     for (text, shown) in [
         (r#"{"a":1,"a":2}"#, r#""a""#),
         (r#"{"\/":1,"/":2}"#, r#""/""#),
@@ -104,7 +105,8 @@ fn r209_17_the_fault_names_the_first_repeat_met_in_the_text() {
 }
 
 #[test]
-fn r209_2_verify_fails_at_the_line_with_a_member_repeated_in_sig_in_data_in_the_event_and_at_the_top() {
+fn r209_2_verify_fails_at_the_line_with_a_member_repeated_in_sig_in_data_in_the_event_and_at_the_top(
+) {
     for (file, shown) in [
         ("sig", r#""key""#),
         ("data", r#""source""#),
@@ -122,7 +124,9 @@ fn r209_2_verify_fails_at_the_line_with_a_member_repeated_in_sig_in_data_in_the_
         assert_eq!((lines, line), (2, 3), "{file}");
         assert_eq!(
             faults,
-            [format!("the line is not JSON: the member {shown} is named twice")],
+            [format!(
+                "the line is not JSON: the member {shown} is named twice"
+            )],
             "{file}"
         );
     }
@@ -143,14 +147,13 @@ fn r209_16_a_server_file_that_names_a_member_twice_is_read_as_no_server_file() {
     let token = "a".repeat(64);
     let path = dir.join("server.json");
     for text in [
-        format!(r#"{{"url":"http://127.0.0.1:9","url":"http://127.0.0.1:8","token":"{token}","pid":{pid}}}"#),
+        format!(
+            r#"{{"url":"http://127.0.0.1:9","url":"http://127.0.0.1:8","token":"{token}","pid":{pid}}}"#
+        ),
         format!(r#"{{"url":"http://127.0.0.1:8","token":"{token}","pid":{pid},"pid":{pid}}}"#),
     ] {
         std::fs::write(&path, &text).unwrap();
-        assert!(
-            read_server_file(path.to_str().unwrap()).is_none(),
-            "{text}"
-        );
+        assert!(read_server_file(path.to_str().unwrap()).is_none(), "{text}");
     }
 }
 

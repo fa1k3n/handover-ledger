@@ -879,7 +879,11 @@ fn revoked_naming(named: &dyn Fn(&str) -> String) -> (Vec<Value>, String, String
         sign_event(&revocation, &issuer),
         sign_event(&claim, &agent),
     ];
-    (events, public_of(&agent).0[..12].to_string(), public_of(&issuer).0)
+    (
+        events,
+        public_of(&agent).0[..12].to_string(),
+        public_of(&issuer).0,
+    )
 }
 
 /// What data.issuer names in place of the ledger's issuer: the issuer in upper case, and another key's id.
@@ -905,7 +909,10 @@ fn r209_8_a_revocation_naming_an_issuer_that_is_not_the_ledgers_is_a_fault_in_th
             let line3: Vec<_> = check.faults.iter().filter(|(n, _)| *n == 3).collect();
             assert_eq!(
                 line3,
-                [&(3, format!("revocation of key {key}: {NAMES_ANOTHER_ISSUER}"))],
+                [&(
+                    3,
+                    format!("revocation of key {key}: {NAMES_ANOTHER_ISSUER}")
+                )],
                 "{what}, pinned: {}",
                 pin.is_some()
             );
