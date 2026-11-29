@@ -114,6 +114,41 @@ for (const [what, members, shown] of SHOWN) {
   });
 }
 
+/**
+ * Repeated names that hold \b, \f, \n, \r or \t, written in the text short or as \uXXXX, and how a fault shows the
+ * name: as JSON writes it, not as \uXXXX (209.tester.q2).
+ */
+const SHORT: [string, string, string][] = [
+  ["a backspace", "\\b", "\\u0008"],
+  ["a form feed", "\\f", "\\u000c"],
+  ["a line feed", "\\n", "\\u000a"],
+  ["a carriage return", "\\r", "\\u000d"],
+  ["a tab", "\\t", "\\u0009"],
+];
+
+for (const [what, short, long] of SHORT) {
+  for (const [written, members] of [
+    ["written short", `"a${short}b":1,"a${short}b":2`],
+    ["written as \\uXXXX", `"a${long}b":1,"a${long}b":2`],
+    ["written once as \\uXXXX, then short", `"a${long}b":1,"a${short}b":2`],
+  ] as const) {
+    test(`R209.1: howl verify shows a repeated name with ${what} ${written} as JSON writes it: "a${short}b"`, () => {
+      const path = ledgerOf(lineOf(eventWith(members)));
+      const r = howl(["verify", "--ledger", path]);
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.equal(r.stdout, failedAt(path, 2, lineFault(`"a${short}b"`)));
+    });
+  }
+}
+
+test("R209.1: howl verify shows a repeated name with all five short escapes and another Cc, each as JSON writes it", () => {
+  const name = "\\b\\f\\n\\r\\t\\u0001";
+  const path = ledgerOf(lineOf(eventWith(`"${name}":1,"\\u0008\\u000c\\u000a\\u000d\\u0009\\u0001":2`)));
+  const r = howl(["verify", "--ledger", path]);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.equal(r.stdout, failedAt(path, 2, lineFault(`"${name}"`)));
+});
+
 test("R209.1: howl verify cuts a repeated name of 200 characters at 64, with …", () => {
   const name = "x".repeat(200);
   const path = ledgerOf(lineOf(eventWith(`"${name}":1,"${name}":2`)));
@@ -207,6 +242,7 @@ const IN_LINE: [string, (raw: string) => string, string][] = [
   ["in data", (raw) => raw.replace(/"data":\{/, '"data":{"source":"startup",'), '"source"'],
   ["in the actor, deeper in", (raw) => raw.replace(/"actor":\{/, '"actor":{"kind":"agent",'), '"kind"'],
   ["with a zero width space in its name", (raw) => raw.replace(/"data":\{/, '"data":{"a​b":1,"a\\u200bb":2,'), '"a\\u200bb"'],
+  ["with a line feed and a tab in its name", (raw) => raw.replace(/"data":\{/, '"data":{"a\\u000ab\\u0009":1,"a\\nb\\t":2,'), '"a\\nb\\t"'],
 ];
 
 for (const [where, change, shown] of IN_LINE) {
