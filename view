@@ -8,6 +8,7 @@ test/repeated-member.test.ts
 test/verify-faults.test.ts
 rust/tests/repeated_member.rs
 rust/tests/verify.rs
+rust/tests/fixed.rs
 test/fixtures/repeated-member/
 package.json
 package-lock.json
