@@ -1,0 +1,41 @@
+## Goal
+
+A ledger line whose JSON names a member twice in one object is refused, in both versions, so what a reader shows of the raw line and what `howl` checks are always the same value.
+
+## Why
+
+Found in the review of PR #208 (#207), 2026-11-24. A line whose `sig` holds `"key":"fff…","key":"<issuer>"` is read with the last value by `JSON.parse` and by serde alike, so it passes with no fault in both versions, while the raw bytes (part 1 of the dialog, "the line as stored") carry the other value. The two versions agree, and this holds for every field, not only `sig.key`. A record whose bytes say one thing and whose check reads another is not evidence.
+
+The same review noted a second, smaller point: a revocation the real issuer signs, but whose `data.issuer` is written in upper case, is refused as "the issuer's signature does not hold" and does not revoke. The signature does hold; the line names an issuer that is not the ledger's. Only the issuer's key can make such a line, so it is not a hole, but the words are not exact, and revoking is the safe direction.
+
+## What to build
+
+- **A repeated member name** in any object of a line (the line, the event, `sig`, `data`, at any depth) is a fault of the line: `howl verify` names it, and the reader leaves the line out, as #200's gate does, in both versions with the same words. The writer refuses to write such an event.
+- **An upper-case or otherwise mis-spelt `data.issuer` on a revocation** gets words that say what is wrong ("names an issuer that is not the ledger's"), and whether it still revokes is decided and written down.
+
+## Tests first
+
+- A line with a repeated member in `sig`, in `data` and at the top: a fault in both versions, the same bytes; the server leaves it out.
+- The same event without the repeat: no fault, as today.
+- A revocation with an upper-case `data.issuer`: the new words, in both versions.
+
+## Existing tests this changes
+
+None expected; each named in the pull request if one does.
+
+## Not in this step
+
+Other differences between two readings of the same bytes (number forms are already held by the fixed form).
+
+## Before it
+
+#207.
+
+## Files
+
+`src/ledger/json.ts`, `rust/src/ledger/json.rs`, `src/keys/keys.ts`, `rust/src/keys/`, `src/read/reader.ts`, tests.
+
+## Run
+
+Model: opus, effort medium. The review: one level up.
+
