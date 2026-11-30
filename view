@@ -9,6 +9,7 @@ test/verify-faults.test.ts
 rust/tests/repeated_member.rs
 rust/tests/verify.rs
 rust/tests/fixed.rs
+test/binary.ts
 test/fixtures/repeated-member/
 package.json
 package-lock.json
@@ -16,7 +17,6 @@ rust-toolchain.toml
 rust/Cargo.toml
 rust/Cargo.lock
 rust/src/
-rust/tests/
 schema/event.v0.schema.json
 schema/line.v0.schema.json
 src/cli/howl.ts
@@ -84,6 +84,5 @@ test/story.ts
 test/missing-field.test.ts
 test/verify.test.ts
 test/fixtures/
-test/binary.ts
 test/up-helpers.ts
 test/local-host.ts
