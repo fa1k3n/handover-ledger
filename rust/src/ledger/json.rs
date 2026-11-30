@@ -43,12 +43,13 @@ impl std::error::Error for JsonError {}
 ///
 /// First counts how deep it is nested without reading it, as the TypeScript does: brackets inside a string do not count.
 /// A text JSON.parse would not read is `not JSON`, a lone surrogate in it or not; then one that names a member twice is
-/// `not JSON: the member <name> is named twice`; then one whose strings hold a lone surrogate is refused with the words of
-/// the fixed form.
+/// `not JSON: the member <name> is named twice`, also where a number in it is beyond a double (209.review.q1); then one
+/// with such a number is `not JSON`; then one whose strings hold a lone surrogate is refused with the words of the fixed
+/// form.
 pub fn parse_json(text: &str) -> Result<Value, JsonError> {
     let lone = scan(text.as_bytes())?;
     if lone.is_empty() {
-        let value = read(text)?;
+        let value = read_or_repeated(text, text.as_bytes())?;
         repeated(text.as_bytes())?;
         return Ok(value);
     }
@@ -58,9 +59,25 @@ pub fn parse_json(text: &str) -> Result<Value, JsonError> {
         patched[at..at + 4].copy_from_slice(b"fffd");
     }
     let patched = String::from_utf8(patched).expect("only hex digits were replaced");
-    read(&patched)?;
+    read_or_repeated(&patched, text.as_bytes())?;
     repeated(text.as_bytes())?;
     Err(JsonError::LoneSurrogate)
+}
+
+/// `read`, but where serde_json refuses a text only for a number beyond a double, which JSON.parse reads as Infinity, a
+/// member named twice in `bytes` is named first, as the TypeScript names it (209.review.q1).
+fn read_or_repeated(text: &str, bytes: &[u8]) -> Result<Value, JsonError> {
+    let refused = match read(text) {
+        Ok(value) => return Ok(value),
+        Err(refused) => refused,
+    };
+    // serde_json skips a value it ignores without checking the range of its numbers, and checks all else as it reads.
+    let mut de = serde_json::Deserializer::from_str(text);
+    de.disable_recursion_limit();
+    if serde::de::IgnoredAny::deserialize(&mut de).is_ok() && de.end().is_ok() {
+        repeated(bytes)?;
+    }
+    Err(refused)
 }
 
 /// Refuses a text that JSON.parse reads when it names a member twice in one object, as `repeatedMember` does: the first

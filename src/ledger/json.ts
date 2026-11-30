@@ -40,10 +40,11 @@ export class LoneSurrogate extends LedgerError {}
 
 /**
  * Parses JSON, after counting how deep it is nested. Throws NotJson: `not JSON`, or `not JSON: nested more than 128
- * deep`. What has no fixed form is refused here too, with the words of the Rust twin (#140): a number beyond a double,
- * which JSON.parse makes Infinity, is NotJson `not JSON`; then a member named twice in one object is NotJson
- * `not JSON: the member <name> is named twice` (#209), for JSON.parse keeps only the last value of the two, while the
- * bytes hold both; then a lone surrogate in a string or a key is LoneSurrogate.
+ * deep`. A member named twice in one object is NotJson `not JSON: the member <name> is named twice` (#209), for
+ * JSON.parse keeps only the last value of the two, while the bytes hold both. Then what has no fixed form is refused
+ * too, with the words of the Rust twin (#140): a number beyond a double, which JSON.parse makes Infinity, is NotJson
+ * `not JSON`; then a lone surrogate in a string or a key is LoneSurrogate. The repeat is named before the number
+ * (209.review.q1).
  */
 export function parseJson(text: string): unknown {
   checkDepth(text);
@@ -53,11 +54,11 @@ export function parseJson(text: string): unknown {
   } catch {
     throw new NotJson("not JSON");
   }
+  const repeated = repeatedMember(text);
+  if (repeated !== undefined) throw new NotJson(repeated);
   const found = { infinite: false, lone: false };
   look(value, found);
   if (found.infinite) throw new NotJson("not JSON");
-  const repeated = repeatedMember(text);
-  if (repeated !== undefined) throw new NotJson(repeated);
   if (found.lone) throw new LoneSurrogate("a string with a lone surrogate has no fixed form");
   return value;
 }

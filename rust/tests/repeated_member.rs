@@ -175,6 +175,21 @@ fn r209_16_the_same_server_file_without_the_repeat_is_read() {
 }
 
 #[test]
+fn r209_17_a_repeat_is_named_before_a_number_beyond_a_double_is_refused() {
+    // 209.review.q1, answered 1: the words of the TypeScript, which names the repeat first.
+    for text in [
+        r#"{"a":1e999,"a":2}"#,
+        r#"{"a":2,"a":1e999}"#,
+        r#"{"x":1e999,"a":1,"a":2}"#,
+        r#"{"x":-1e999,"a":1,"a":2,"s":"\udc00"}"#,
+    ] {
+        assert_eq!(refused(text), twice(r#""a""#), "{text}");
+    }
+    assert_eq!(refused(r#"{"a":1e999}"#), "not JSON");
+    assert_eq!(refused(r#"{"a":1e999,"b":2"#), "not JSON");
+}
+
+#[test]
 fn r209_1_a_long_repeated_name_is_read_in_one_pass() {
     // Finding 3 of round 1: a name read once per character takes time as the square of its length.
     let name = "é".repeat(1 << 20);

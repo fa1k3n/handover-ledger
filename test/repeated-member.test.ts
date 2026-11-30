@@ -13,6 +13,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { checkSignatures, issueKey, readKey, revokeKey, signEvent } from "../src/keys/keys.ts";
 import { eventHash, fixedForm } from "../src/ledger/fixed.ts";
+import { NotJson, parseJson } from "../src/ledger/json.ts";
 import { openLedger, type LedgerEvent } from "../src/ledger/ledger.ts";
 import { activityBeside, activityLines, ledgerLines, readAll, readWhole, Tail } from "../src/read/reader.ts";
 import { startServer } from "../src/serve/server.ts";
@@ -690,4 +691,21 @@ test("R209.16: the same server file without the repeat is read: the Rust version
   } finally {
     await server.close();
   }
+});
+
+/** A repeat beside a number beyond a double: the repeat is named first, in both versions (209.review.q1, answered 1). */
+const REPEAT_AND_INFINITE: [string, string][] = [
+  ["the number beyond a double first", '{"a":1e999,"a":2}'],
+  ["the number beyond a double last", '{"a":2,"a":1e999}'],
+  ["the number beyond a double elsewhere", '{"x":1e999,"a":1,"a":2}'],
+];
+
+for (const [what, text] of REPEAT_AND_INFINITE) {
+  test(`R209.17: parseJson names a repeat before it refuses a number beyond a double: ${what}`, () => {
+    assert.throws(() => parseJson(text), (e) => e instanceof NotJson && (e as Error).message === 'not JSON: the member "a" is named twice');
+  });
+}
+
+test("R209.17: parseJson still refuses a number beyond a double with no repeat as not JSON", () => {
+  assert.throws(() => parseJson('{"a":1e999}'), (e) => e instanceof NotJson && (e as Error).message === "not JSON");
 });
