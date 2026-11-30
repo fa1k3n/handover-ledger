@@ -305,7 +305,10 @@ impl Signatures {
     /// A key.revoked's effect, and why it has none: the key must be issued, the issuer must be the ledger's and its signature must hold,
     /// and the time must be readable. The earliest revocation stands. A revocation that has its effect is a fault still when its
     /// sig.key is not the issuer it names (#207): the signed payload leaves out the sig, so nothing else holds it, and revoking is
-    /// the safe direction.
+    /// the safe direction. A revocation whose signature by the ledger's issuer holds, but whose data.issuer is not the ledger's
+    /// issuer (written in upper case, or another key's id), is a fault on its line and still revokes (#209): the signature that
+    /// holds is the issuer's, and only the issuer's key can make such a line, so it is the issuer's act with a wrong name in it,
+    /// and revoking is the safe direction.
     fn revoke(&mut self, n: usize, event: &Value, d: &Map<String, Value>) -> Option<String> {
         let key = Key::of(Some(
             d.get("key")
@@ -314,15 +317,22 @@ impl Signatures {
         ));
         let issuer = &self.issuer;
         let known = key.and_then(|k| self.keys.get_mut(&k));
+        let named = issuer.is(d.get("issuer"), n);
         let holds = known.as_ref().is_some_and(|known| {
             let public = known.data.get("issuer_public");
-            issuer.is(d.get("issuer"), n) && truthy(public) && signature_holds(event, public)
+            truthy(public) && signature_holds(event, public)
         });
         let at = d.get("at").filter(|a| !a.is_null()).or(event.get("time"));
         match known {
             Some(known) if holds => match window_time(at) {
                 Some(t) => {
                     known.revoked_at = Some(known.revoked_at.map_or(t, |r| r.min(t)));
+                    if !named {
+                        return Some(format!(
+                            "revocation of key {}: it names an issuer that is not the ledger's; the key is revoked all the same",
+                            short(d.get("key"))
+                        ));
+                    }
                     let signer = event.get("sig").and_then(|s| s.get("key"));
                     (!same(signer, d.get("issuer"))).then(|| {
                         format!(

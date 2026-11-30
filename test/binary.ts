@@ -45,6 +45,9 @@ export function runAsync(version: Version, args: string[], cwd: string, env: Rec
     child.stderr.on("data", (d) => (stderr += d));
     child.on("error", reject);
     child.on("close", (status) => resolveRun({ status, stdout, stderr, ms: Date.now() - started }));
+    // An error of writing the input (EPIPE when the program has already ended) is not the test's:
+    // the status and the output decide it.
+    child.stdin.on("error", () => {});
     child.stdin.end(input);
   });
 }

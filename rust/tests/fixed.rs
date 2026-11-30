@@ -90,8 +90,11 @@ fn keys_are_sorted_at_every_depth_with_no_white_space() {
 }
 
 #[test]
-fn a_key_given_twice_keeps_its_last_value_as_json_parse_does() {
-    assert_eq!(text(r#"{"a":1,"b":2,"a":3}"#), r#"{"a":3,"b":2}"#);
+fn r209_1_a_key_given_twice_is_refused_with_the_words_of_209_1() {
+    assert_eq!(
+        refused(r#"{"a":1,"b":2,"a":3}"#),
+        r#"not JSON: the member "a" is named twice"#
+    );
 }
 
 #[test]

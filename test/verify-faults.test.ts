@@ -659,3 +659,67 @@ test("#140: without HOWL_FALLBACK the binary refuses verify --checkpoint, --sign
     assert.equal(run.stderr, `howl: verify ${named} is not built yet\n`);
   }
 });
+
+/** The fault of a revocation the issuer signed whose data.issuer is not the ledger's issuer (#209). */
+const NAMES_ANOTHER_ISSUER = "it names an issuer that is not the ledger's; the key is revoked all the same";
+
+/** A key.revoked of `agent`'s key at `at`, signed by `issuer`, whose data.issuer is `named`. */
+function revokedNaming(issuer: KeyObject, agent: KeyObject, at: string, named: string): LedgerEvent {
+  const e: LedgerEvent = {
+    v: 0,
+    id: randomUUID(),
+    time: at,
+    type: "key.revoked",
+    source: { adapter: "howl-key", kind: "claimed" },
+    project: PROJECT,
+    data: { key: publicOf(agent).id, at, issuer: named },
+  };
+  return signEvent(e, issuer);
+}
+
+/** What data.issuer of a revocation names in place of the ledger's issuer: the issuer in upper case, and another key's id. */
+const NOT_THE_ISSUER: [string, (issuer: KeyObject) => string][] = [
+  ["the issuer in upper case", (issuer) => publicOf(issuer).id.toUpperCase()],
+  ["another key's id", () => publicOf(ed25519()).id],
+];
+
+for (const [what, named] of NOT_THE_ISSUER) {
+  test(`R209.8: a revocation the issuer signed that names ${what} as its issuer is a fault on its line, in the new words, with or without --issuer`, () => {
+    const issuer = ed25519();
+    const agent = ed25519();
+    const key = publicOf(agent).id.slice(0, 12);
+    const path = chained([issued(issuer, {}, agent), revokedNaming(issuer, agent, "2026-11-23T14:30:00.000Z", named(issuer)), claim(agent)]);
+    for (const pin of [[], ["--issuer", publicOf(issuer).id]]) {
+      const r = howl(["verify", "--ledger", path, ...pin]);
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      const line3 = tailOf(r).filter((l) => l.startsWith("line 3: "));
+      assert.deepEqual(line3, [`line 3: revocation of key ${key}: ${NAMES_ANOTHER_ISSUER}`], pin.join(" "));
+      assert.doesNotMatch(r.stdout, /the issuer's signature does not hold/);
+    }
+  });
+}
+
+for (const [what, named] of NOT_THE_ISSUER) {
+  test(`R209.10: a revocation the issuer signed that names ${what} still revokes: a claim signed after it is signed after the key was revoked`, () => {
+    const issuer = ed25519();
+    const agent = ed25519();
+    const path = chained([issued(issuer, {}, agent), revokedNaming(issuer, agent, "2026-11-23T14:30:00.000Z", named(issuer)), claim(agent)]);
+    for (const pin of [[], ["--issuer", publicOf(issuer).id]]) {
+      const r = howl(["verify", "--ledger", path, ...pin]);
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.deepEqual(
+        tailOf(r).filter((l) => l.startsWith("line 4: ")),
+        ["line 4: signed after the key was revoked"],
+        pin.join(" "),
+      );
+    }
+  });
+}
+
+test("R209.10: a claim signed before such a revocation's time still holds", () => {
+  const issuer = ed25519();
+  const agent = ed25519();
+  const path = chained([issued(issuer, {}, agent), revokedNaming(issuer, agent, "2026-11-23T16:00:00.000Z", publicOf(issuer).id.toUpperCase()), claim(agent)]);
+  const r = howl(["verify", "--ledger", path]);
+  assert.ok(!tailOf(r).some((l) => l.startsWith("line 4: ")), r.stdout);
+});
