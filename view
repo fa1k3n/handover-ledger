@@ -16,6 +16,7 @@ rust-toolchain.toml
 rust/Cargo.toml
 rust/Cargo.lock
 rust/src/
+rust/tests/
 schema/event.v0.schema.json
 schema/line.v0.schema.json
 src/cli/howl.ts
@@ -83,6 +84,7 @@ test/story.ts
 test/missing-field.test.ts
 test/verify.test.ts
 test/fixtures/
+.howl/howl.yml
 test/binary.ts
 test/up-helpers.ts
 test/local-host.ts
