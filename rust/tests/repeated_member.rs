@@ -173,3 +173,15 @@ fn r209_16_the_same_server_file_without_the_repeat_is_read() {
     let read = read_server_file(path.to_str().unwrap()).expect("read");
     assert_eq!(read.url, "http://127.0.0.1:8");
 }
+
+#[test]
+fn r209_1_a_long_repeated_name_is_read_in_one_pass() {
+    // Finding 3 of round 1: a name read once per character takes time as the square of its length.
+    let name = "é".repeat(1 << 20);
+    let text = format!(r#"{{"{name}":1,"{name}":2}}"#);
+    let started = std::time::Instant::now();
+    let said = refused(&text);
+    let took = started.elapsed();
+    assert!(said.ends_with("…\" is named twice"), "{said}");
+    assert!(took < std::time::Duration::from_secs(5), "took {took:?}");
+}

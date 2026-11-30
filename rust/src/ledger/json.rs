@@ -108,33 +108,31 @@ fn repeated(bytes: &[u8]) -> Result<(), JsonError> {
     Ok(())
 }
 
-/// The UTF-16 units of the inside of a JSON string that serde_json has read, its escapes read.
+/// The UTF-16 units of the inside of a JSON string that serde_json has read, its escapes read. The inside is decoded once,
+/// so a name is read in one pass (finding 3 of round 1).
 fn units(inside: &[u8]) -> Vec<u16> {
+    let text = std::str::from_utf8(inside).expect("serde_json read the text as UTF-8");
     let mut out = Vec::new();
-    let mut i = 0;
-    while i < inside.len() {
-        if inside[i] == b'\\' {
-            let unit = match inside[i + 1] {
-                b'b' => 0x8,
-                b'f' => 0xc,
-                b'n' => 0xa,
-                b'r' => 0xd,
-                b't' => 0x9,
-                b'u' => {
-                    let unit = escape(inside, i).expect("serde_json read the escape");
-                    i += 4;
+    let mut chars = text.char_indices();
+    while let Some((at, c)) = chars.next() {
+        if c == '\\' {
+            let (_, kind) = chars.next().expect("serde_json read the escape");
+            let unit = match kind {
+                'b' => 0x8,
+                'f' => 0xc,
+                'n' => 0xa,
+                'r' => 0xd,
+                't' => 0x9,
+                'u' => {
+                    let unit = escape(inside, at).expect("serde_json read the escape");
+                    chars.nth(3);
                     unit as u16
                 }
                 other => other as u16,
             };
             out.push(unit);
-            i += 2;
         } else {
-            let rest =
-                std::str::from_utf8(&inside[i..]).expect("serde_json read the text as UTF-8");
-            let c = rest.chars().next().expect("a character");
             out.extend(c.encode_utf16(&mut [0; 2]).iter());
-            i += c.len_utf8();
         }
     }
     out
