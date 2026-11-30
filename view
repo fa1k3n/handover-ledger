@@ -84,7 +84,6 @@ test/story.ts
 test/missing-field.test.ts
 test/verify.test.ts
 test/fixtures/
-.howl/howl.yml
 test/binary.ts
 test/up-helpers.ts
 test/local-host.ts
