@@ -50,7 +50,7 @@ pub fn emit(
         let value = match parse_json(text) {
             Ok(value) => value,
             // Only `not JSON` says its words; a lone surrogate is `not JSON` here, as in the TypeScript.
-            Err(e @ (JsonError::NotJson | JsonError::TooDeep)) => {
+            Err(e @ (JsonError::NotJson | JsonError::TooDeep | JsonError::Repeated(_))) => {
                 return Err(wrong(format!("--data is {e}")))
             }
             Err(JsonError::LoneSurrogate) => return Err(wrong("--data is not JSON".to_string())),

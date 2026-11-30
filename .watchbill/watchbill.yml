@@ -1,7 +1,7 @@
 # How Watchbill is set up in this repository. Written by `wb init`.
 # `watchbill` is the version of the package the repository is set up for.
-watchbill: 0.10.0
-revision: d31965c098b379f55adc029b81ec79555881c79cb141bb196a01faa003707795
+watchbill: 0.12.0
+revision: '8c2670c7c9480842db578a2cb5079295b6ed9ea20b147b50376a4d56831b6590'
 project: handover-ledger
 git_server: github
 repository: fa1k3n/handover-ledger
@@ -25,3 +25,5 @@ open_issues: 'gh issue list --repo fa1k3n/handover-ledger --state open --limit 1
 issue_comment_bodies: 'gh api repos/fa1k3n/handover-ledger/issues/{issue}/comments --paginate --jq ''.[] | .body + "\u0000"'''
 change_comment_bodies: 'gh api repos/fa1k3n/handover-ledger/issues/{change}/comments --paginate --jq ''.[] | .body + "\u0000"'''
 draft_change: 'gh pr create --repo fa1k3n/handover-ledger --head {branch} --draft --fill-verbose'
+change_text: 'gh pr view {change} --repo fa1k3n/handover-ledger --json body --jq .body'
+issue_text: 'gh issue view {issue} --repo fa1k3n/handover-ledger --json body --jq .body'

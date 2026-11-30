@@ -9,6 +9,7 @@
 // @code_class reading
 import { closeSync, existsSync, fstatSync, openSync, readFileSync, readSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { repeatedMember } from "../ledger/json.ts";
 import { wholeLines } from "../ledger/lines.ts";
 import { readLog } from "../ledger/log.ts";
 import { ACTIVITY_FILE } from "../ledger/names.ts";
@@ -112,6 +113,14 @@ function parseLines(raws: string[], from: Read["from"], before = 0, faulty: Faul
     }
     const event = from === "ledger" ? value?.event : value;
     if (event === null || typeof event !== "object" || Array.isArray(event)) return left(i, "the line holds no event");
+    // #209: a line of the ledger that names a member twice is left out, as `howl verify` fails at it: JSON.parse kept the
+    // last value, the bytes hold both. It is still given to the check of signatures, read as JSON.parse reads it, as
+    // a line #200 leaves out. A line of the activity file is read as before.
+    const repeated = from === "ledger" ? repeatedMember(raw) : undefined;
+    if (repeated !== undefined) {
+      parsed?.push({ n: before + i + 1, event, left: true });
+      return left(i, `the line is ${repeated}`);
+    }
     // #200: the check of signatures is given every line that parses to an event, also one that is left out: a key's issue or revocation whose
     // `sig` alone was changed still has its effect, and no field the schema refuses can hide it.
     // #200: a line is also held to the shape of the line where a reader copies it on: `hash` a text, `prev` a text or null.

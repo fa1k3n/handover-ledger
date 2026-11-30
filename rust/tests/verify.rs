@@ -855,3 +855,84 @@ fn an_honest_revocation_is_no_fault_on_its_line() {
         want
     );
 }
+
+/// #209: the fault of a revocation the issuer signed whose data.issuer is not the ledger's issuer.
+const NAMES_ANOTHER_ISSUER: &str =
+    "it names an issuer that is not the ledger's; the key is revoked all the same";
+
+/// The first line, a key issued to `agent` (2), its revocation at 14:30 that names `named` as its issuer, signed by
+/// the issuer (3), and a claim signed with the key at 15:00 (4).
+fn revoked_naming(named: &dyn Fn(&str) -> String) -> (Vec<Value>, String, String) {
+    let issuer = SigningKey::from_bytes(&[21; 32]);
+    let agent = SigningKey::from_bytes(&[22; 32]);
+    let mut revocation = revoked_by(&issuer, &agent, "r1", "2026-11-23T14:30:00.000Z");
+    revocation["data"]["issuer"] = json!(named(&public_of(&issuer).0));
+    revocation.as_object_mut().unwrap().remove("sig");
+    let claim = json!({
+        "v": 0, "id": "c1", "time": "2026-11-23T15:00:00.000Z", "type": "session.started",
+        "source": {"adapter": "claude-code-hook", "kind": "claimed"}, "project": "example",
+        "actor": {"kind": "agent", "id": "agent-1"}, "session": "s1", "data": {"source": "startup"}
+    });
+    let events = vec![
+        signed_events()[0].clone(),
+        issued_by(&issuer, &agent, "i1"),
+        sign_event(&revocation, &issuer),
+        sign_event(&claim, &agent),
+    ];
+    (
+        events,
+        public_of(&agent).0[..12].to_string(),
+        public_of(&issuer).0,
+    )
+}
+
+/// What data.issuer names in place of the ledger's issuer: the issuer in upper case, and another key's id.
+fn not_the_issuer() -> Vec<(&'static str, Box<dyn Fn(&str) -> String>)> {
+    vec![
+        (
+            "upper case",
+            Box::new(|id: &str| id.to_uppercase()) as Box<dyn Fn(&str) -> String>,
+        ),
+        (
+            "another key",
+            Box::new(|_: &str| public_of(&SigningKey::from_bytes(&[23; 32])).0),
+        ),
+    ]
+}
+
+#[test]
+fn r209_8_a_revocation_naming_an_issuer_that_is_not_the_ledgers_is_a_fault_in_the_new_words() {
+    for (what, named) in not_the_issuer() {
+        let (events, key, issuer) = revoked_naming(&*named);
+        for pin in [None, Some(issuer.as_str())] {
+            let check = check_signatures(&numbered(&events), pin);
+            let line3: Vec<_> = check.faults.iter().filter(|(n, _)| *n == 3).collect();
+            assert_eq!(
+                line3,
+                [&(
+                    3,
+                    format!("revocation of key {key}: {NAMES_ANOTHER_ISSUER}")
+                )],
+                "{what}, pinned: {}",
+                pin.is_some()
+            );
+        }
+    }
+}
+
+#[test]
+fn r209_10_a_revocation_naming_an_issuer_that_is_not_the_ledgers_still_revokes() {
+    for (what, named) in not_the_issuer() {
+        let (events, _, issuer) = revoked_naming(&*named);
+        for pin in [None, Some(issuer.as_str())] {
+            let check = check_signatures(&numbered(&events), pin);
+            let line4: Vec<_> = check.faults.iter().filter(|(n, _)| *n == 4).collect();
+            assert_eq!(
+                line4,
+                [&(4, "signed after the key was revoked".to_string())],
+                "{what}, pinned: {}",
+                pin.is_some()
+            );
+        }
+    }
+}
